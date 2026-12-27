@@ -1,0 +1,39 @@
+@startuml
+!include <C4/C4_Container>
+
+title PropDevelopment • C4 / C2 — видеодомофон и автоматический въезд
+AddElementTag("new", $bgColor="#00796B", $borderColor="#00594F", $legendText="Новый контейнер")
+skinparam nodesep 60
+skinparam ranksep 80
+
+Person(resident, "Собственник / жилец", "Принимает звонки и управляет доступом")
+System_Boundary(prop, "PropDevelopment • ЖКУ") {
+  Container(mobile, "Витрина собственников", "iOS, Android", "Видеозвонок, открытие двери, согласие и регистрация авто")
+  Container(auth, "auth-service-1", "Keycloak", "Аутентификация и выдача токенов")
+  Container(core, "tenant-core-app", "Kotlin, Spring Boot", "Проверяет связь жильца с объектом и доставляет вызовы")
+  Container(owners, "CRM собственников", "Kotlin, Spring Boot", "Ведёт связи собственников с объектами")
+  Container(home, "smart-home-service", "Kotlin, Spring Boot", "Проверяет разрешения и согласия, принимает решения о доступе", $tags="new")
+  ContainerDb(homeDb, "smart-home-db", "PostgreSQL", "Привязки, разрешения, согласия, аудит и очередь отправки", $tags="new")
+  Container(gw, "smart-home-gateway", "API Gateway", "Проверяет сертификаты, токены, подписи, формат и лимиты", $tags="new")
+}
+System_Ext(partner, "Платформа «Умный дом»", "Видеосвязь, распознавание лица и номера, исполнение разрешений")
+System_Ext(door, "Интеллектуальный домофон", "Панель вызова, камера и контроллер двери")
+System_Ext(gate, "Интеллектуальный шлагбаум", "Камера и контроллер проезда")
+
+Rel_D(resident, mobile, "Принимает звонок, открывает дверь,\nподключает проход по лицу или въезд")
+Rel_L(mobile, auth, "Вход и MFA", "OIDC / Code + PKCE")
+BiRel_D(mobile, core, "Команды и уведомления", "HTTPS / WSS")
+Rel_L(core, owners, "Проверяет право на объект", "REST / mTLS")
+Rel_D(core, home, "Передаёт команды жильца", "REST / mTLS")
+Rel_U(home, core, "Проверяет права и направляет звонок", "REST / mTLS")
+Rel_L(home, homeDb, "Читает разрешения, пишет решения", "JDBC / TLS")
+Rel_D(home, gw, "Команды и отзыв привязок", "REST / mTLS")
+Rel_U(gw, home, "События и запросы решений", "REST / mTLS")
+Rel_R(gw, partner, "Регистрация, команда открытия,\nотзыв и проверка статуса", "OAuth 2.0 / mTLS")
+Rel_L(partner, gw, "Звонок, запрос доступа по лицу\nили номеру, результат команды", "OAuth 2.0 / mTLS")
+Rel(mobile, partner, "Временный билет без права открытия:\nвидеосвязь или регистрация лица", "WebRTC / DTLS-SRTP либо HTTPS")
+BiRel_D(partner, door, "Вызов, кадр, команда и статус", "Защищённый канал")
+BiRel_D(partner, gate, "Кадр, команда и статус", "Защищённый канал")
+
+SHOW_LEGEND()
+@enduml
